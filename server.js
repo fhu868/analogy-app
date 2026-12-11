@@ -11,17 +11,72 @@ app.use(express.json());
 app.use(express.static('public'));
 
 // Simple per-IP rate limiting to control API cost
-const requestLog = new Map();
-const RATE_LIMIT = 10; // requests
 const RATE_WINDOW_MS = 60 * 1000;
+const requestLog = new Map();
+const emailLog = new Map();
 
-function isRateLimited(ip) {
-  const now = Date.now();
-  const entries = (requestLog.get(ip) || []).filter(t => now - t < RATE_WINDOW_MS);
-  entries.push(now);
-  requestLog.set(ip, entries);
-  return entries.length > RATE_LIMIT;
+function makeLimiter(store, limit) {
+  return (ip) => {
+    const now = Date.now();
+    const entries = (store.get(ip) || []).filter(t => now - t < RATE_WINDOW_MS);
+    entries.push(now);
+    store.set(ip, entries);
+    return entries.length > limit;
+  };
 }
+
+const isRateLimited = makeLimiter(requestLog, 10);
+// Emails are stricter: an open "send email" endpoint is a spam-relay target.
+const isEmailRateLimited = makeLimiter(emailLog, 3);
+
+const EMAIL_RE = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+app.post('/api/email', async (req, res) => {
+  if (isEmailRateLimited(req.ip)) {
+    return res.status(429).json({ error: 'Too many emails sent. Please wait a minute and try again.' });
+  }
+  if (!process.env.RESEND_API_KEY) {
+    return res.status(503).json({ error: 'Email is not configured yet.' });
+  }
+
+  const { to, title, text } = req.body || {};
+  if (typeof to !== 'string' || !EMAIL_RE.test(to.trim()) || to.length > 254) {
+    return res.status(400).json({ error: 'Please enter a valid email address.' });
+  }
+  if (typeof text !== 'string' || !text.trim() || text.length > 2000) {
+    return res.status(400).json({ error: 'Nothing to send.' });
+  }
+  const safeTitle = typeof title === 'string' ? title.slice(0, 120) : 'Your analogy';
+
+  try {
+    const r = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: process.env.EMAIL_FROM || 'Analogize <onboarding@resend.dev>',
+        to: [to.trim()],
+        subject: `Analogy: ${safeTitle}`,
+        text: `${safeTitle}\n\n${text}\n\n— Made with Analogize`,
+        html: `<h2>${escapeHtml(safeTitle)}</h2><p style="font-size:16px;line-height:1.5">${escapeHtml(text)}</p><p style="color:#888">— Made with Analogize</p>`,
+      }),
+    });
+    if (!r.ok) {
+      console.error('Resend error', r.status, await r.text());
+      return res.status(502).json({ error: 'Could not send the email. Please try again.' });
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Could not send the email. Please try again.' });
+  }
+});
 
 app.post('/api/analogize', async (req, res) => {
   const ip = req.ip;

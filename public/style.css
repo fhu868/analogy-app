@@ -149,6 +149,30 @@ button {
 
 .card-text { margin: 0; line-height: 1.5; color: var(--text); }
 
+.emailForm {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 0;
+}
+.emailForm[hidden] { display: none; }
+.emailInput {
+  flex: 1 1 200px;
+  background: #10131a;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 0.95rem;
+}
+.emailStatus { font-size: 0.85rem; color: var(--muted); }
+.emailStatus.err { color: var(--error); }
+
 footer {
   margin-top: 48px;
   text-align: center;

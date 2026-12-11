@@ -66,6 +66,39 @@ function renderResults(analogies) {
       speechSynthesis.speak(utter);
     });
 
+    const emailBtn = node.querySelector('.emailBtn');
+    const emailForm = node.querySelector('.emailForm');
+    const emailInput = node.querySelector('.emailInput');
+    const emailStatus = node.querySelector('.emailStatus');
+    const emailSend = node.querySelector('.emailSend');
+    emailInput.value = localStorage.getItem('analogize_last_email') || '';
+    emailBtn.addEventListener('click', () => {
+      emailForm.hidden = !emailForm.hidden;
+      if (!emailForm.hidden) emailInput.focus();
+    });
+    emailForm.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      emailSend.disabled = true;
+      emailStatus.className = 'emailStatus';
+      emailStatus.textContent = 'Sending...';
+      try {
+        const res = await fetch('/api/email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ to: emailInput.value.trim(), title: a.title, text: a.text }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not send.');
+        localStorage.setItem('analogize_last_email', emailInput.value.trim());
+        emailStatus.textContent = 'Sent!';
+      } catch (err) {
+        emailStatus.className = 'emailStatus err';
+        emailStatus.textContent = err.message;
+      } finally {
+        emailSend.disabled = false;
+      }
+    });
+
     resultsEl.appendChild(card);
   });
   resultsEl.hidden = false;

@@ -50,9 +50,15 @@
         <div class="card-actions">
           <button class="iconBtn copyBtn" title="Copy to clipboard">Copy</button>
           <button class="iconBtn speakBtn" title="Read aloud">🔊 Listen</button>
+          <button class="iconBtn emailBtn" title="Email this analogy">✉ Email</button>
         </div>
       </div>
       <p class="card-text"></p>
+      <form class="emailForm" hidden>
+        <input type="email" class="emailInput" placeholder="recipient@example.com" required maxlength="254" />
+        <button type="submit" class="iconBtn emailSend">Send</button>
+        <span class="emailStatus" role="status"></span>
+      </form>
     </article>
   </template>
 
