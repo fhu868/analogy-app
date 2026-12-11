@@ -1,4 +1,4 @@
-const CACHE_NAME = 'analogize-v4';
+const CACHE_NAME = 'analogize-v5';
 const SHELL_ASSETS = [
   '/',
   '/style.css',
@@ -24,24 +24,25 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// Network-first: always get the latest app when online (so updates reach
+// installed phones immediately), fall back to the cache only when offline.
 self.addEventListener('fetch', (event) => {
   const { request } = event;
 
-  // Never cache API calls — always go to the network.
-  if (request.url.includes('/api/')) {
+  // Never touch API calls or non-GET requests.
+  if (request.method !== 'GET' || request.url.includes('/api/')) {
     return;
   }
 
   event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached;
-      return fetch(request).then((response) => {
-        if (request.method === 'GET' && response.ok) {
+    fetch(request)
+      .then((response) => {
+        if (response.ok) {
           const clone = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
         }
         return response;
-      });
-    }).catch(() => caches.match('/'))
+      })
+      .catch(() => caches.match(request).then((cached) => cached || caches.match('/')))
   );
 });
