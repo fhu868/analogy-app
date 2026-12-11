@@ -149,29 +149,35 @@ button {
 
 .card-text { margin: 0; line-height: 1.5; color: var(--text); }
 
-.emailForm {
-  flex-direction: row;
-  flex-wrap: wrap;
+[hidden] { display: none !important; }
+
+.setNav {
+  margin-top: 24px;
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  margin-top: 12px;
-  padding: 0;
-  background: none;
-  border: none;
-  border-radius: 0;
 }
-.emailForm[hidden] { display: none; }
-.emailInput {
-  flex: 1 1 200px;
-  background: #10131a;
+.setLabel { color: var(--muted); font-size: 0.85rem; }
+.iconBtn:disabled { opacity: 0.4; cursor: not-allowed; }
+.setNav .results { margin-top: 0; }
+.setNav + .results { margin-top: 12px; }
+
+.actions {
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.secondaryBtn {
+  flex: 1 1 180px;
+  background: #232733;
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 8px 10px;
-  font-size: 0.95rem;
+  padding: 12px 16px;
 }
-.emailStatus { font-size: 0.85rem; color: var(--muted); }
-.emailStatus.err { color: var(--error); }
+.secondaryBtn:hover { background: #2c313f; }
+.secondaryBtn:disabled { opacity: 0.6; cursor: not-allowed; }
 
 footer {
   margin-top: 48px;

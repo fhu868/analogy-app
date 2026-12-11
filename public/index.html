@@ -35,7 +35,20 @@
         <span>Finding the right analogies...</span>
       </div>
 
-      <section id="results" class="results" hidden></section>
+      <div id="resultsWrap" hidden>
+        <div class="setNav">
+          <button type="button" id="prevBtn" class="iconBtn">← Previous results</button>
+          <span id="setLabel" class="setLabel"></span>
+          <button type="button" id="nextBtn" class="iconBtn">Next →</button>
+        </div>
+
+        <section id="results" class="results"></section>
+
+        <div class="actions">
+          <button type="button" id="moreBtn" class="secondaryBtn">Get 3 more analogies</button>
+          <button type="button" id="emailAllBtn" class="secondaryBtn">✉ Email results</button>
+        </div>
+      </div>
     </main>
 
     <footer>
@@ -50,15 +63,9 @@
         <div class="card-actions">
           <button class="iconBtn copyBtn" title="Copy to clipboard">Copy</button>
           <button class="iconBtn speakBtn" title="Read aloud">🔊 Listen</button>
-          <button class="iconBtn emailBtn" title="Email this analogy">✉ Email</button>
         </div>
       </div>
       <p class="card-text"></p>
-      <form class="emailForm" hidden>
-        <input type="email" class="emailInput" placeholder="recipient@example.com" required maxlength="254" />
-        <button type="submit" class="iconBtn emailSend">Send</button>
-        <span class="emailStatus" role="status"></span>
-      </form>
     </article>
   </template>
 

@@ -3,10 +3,20 @@ const situationEl = document.getElementById('situation');
 const submitBtn = document.getElementById('submitBtn');
 const errorEl = document.getElementById('error');
 const loadingEl = document.getElementById('loading');
+const resultsWrap = document.getElementById('resultsWrap');
 const resultsEl = document.getElementById('results');
 const template = document.getElementById('resultTemplate');
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+const setLabel = document.getElementById('setLabel');
+const moreBtn = document.getElementById('moreBtn');
+const emailAllBtn = document.getElementById('emailAllBtn');
 
-let currentUtterance = null;
+const STORAGE_KEY = 'analogize_state_v1';
+const MAX_SETS = 15;
+
+// state.sets: [{ situation, topic, analogies: [{title, text}] }]
+let state = { sets: [], index: 0 };
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -14,6 +24,24 @@ if ('serviceWorker' in navigator) {
       console.error('Service worker registration failed:', err);
     });
   });
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch { /* storage full or unavailable; app still works */ }
+}
+
+function loadState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (saved && Array.isArray(saved.sets) && saved.sets.length) {
+      state = {
+        sets: saved.sets,
+        index: Math.min(Math.max(saved.index | 0, 0), saved.sets.length - 1),
+      };
+    }
+  } catch { /* ignore corrupt data */ }
 }
 
 function showError(msg) {
@@ -34,9 +62,22 @@ function stopSpeaking() {
   });
 }
 
-function renderResults(analogies) {
+function setBusy(busy) {
+  submitBtn.disabled = busy;
+  moreBtn.disabled = busy;
+  loadingEl.hidden = !busy;
+}
+
+function render() {
+  stopSpeaking();
+  const set = state.sets[state.index];
+  if (!set) {
+    resultsWrap.hidden = true;
+    return;
+  }
+
   resultsEl.innerHTML = '';
-  analogies.forEach((a, i) => {
+  set.analogies.forEach((a, i) => {
     const node = template.content.cloneNode(true);
     const card = node.querySelector('.card');
     node.querySelector('.card-title').textContent = a.title || `Analogy ${i + 1}`;
@@ -44,8 +85,12 @@ function renderResults(analogies) {
 
     const copyBtn = node.querySelector('.copyBtn');
     copyBtn.addEventListener('click', async () => {
-      await navigator.clipboard.writeText(a.text || '');
-      copyBtn.textContent = 'Copied!';
+      try {
+        await navigator.clipboard.writeText(a.text || '');
+        copyBtn.textContent = 'Copied!';
+      } catch {
+        copyBtn.textContent = 'Copy failed';
+      }
       setTimeout(() => (copyBtn.textContent = 'Copy'), 1500);
     });
 
@@ -60,55 +105,37 @@ function renderResults(analogies) {
         speakBtn.classList.remove('active');
         speakBtn.textContent = '🔊 Listen';
       };
-      currentUtterance = utter;
       speakBtn.classList.add('active');
       speakBtn.textContent = '⏸ Stop';
       speechSynthesis.speak(utter);
     });
 
-    const emailBtn = node.querySelector('.emailBtn');
-    const emailForm = node.querySelector('.emailForm');
-    const emailInput = node.querySelector('.emailInput');
-    const emailStatus = node.querySelector('.emailStatus');
-    const emailSend = node.querySelector('.emailSend');
-    emailInput.value = localStorage.getItem('analogize_last_email') || '';
-    emailBtn.addEventListener('click', () => {
-      emailForm.hidden = !emailForm.hidden;
-      if (!emailForm.hidden) emailInput.focus();
-    });
-    emailForm.addEventListener('submit', async (ev) => {
-      ev.preventDefault();
-      emailSend.disabled = true;
-      emailStatus.className = 'emailStatus';
-      emailStatus.textContent = 'Sending...';
-      try {
-        const res = await fetch('/api/email', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ to: emailInput.value.trim(), title: a.title, text: a.text }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Could not send.');
-        localStorage.setItem('analogize_last_email', emailInput.value.trim());
-        emailStatus.textContent = 'Sent!';
-      } catch (err) {
-        emailStatus.className = 'emailStatus err';
-        emailStatus.textContent = err.message;
-      } finally {
-        emailSend.disabled = false;
-      }
-    });
-
     resultsEl.appendChild(card);
   });
-  resultsEl.hidden = false;
+
+  setLabel.textContent = `Set ${state.index + 1} of ${state.sets.length}`;
+  prevBtn.disabled = state.index === 0;
+  nextBtn.disabled = state.index === state.sets.length - 1;
+  resultsWrap.hidden = false;
+}
+
+async function fetchAnalogies(situation, avoid) {
+  const res = await fetch('/api/analogize', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ situation, avoid }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+  if (!data.analogies || !data.analogies.length) {
+    throw new Error('No analogies could be generated. Try rephrasing your situation.');
+  }
+  return data;
 }
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   clearError();
-  stopSpeaking();
-  resultsEl.hidden = true;
 
   const situation = situationEl.value.trim();
   if (!situation) {
@@ -116,32 +143,91 @@ form.addEventListener('submit', async (e) => {
     return;
   }
 
-  submitBtn.disabled = true;
-  loadingEl.hidden = false;
-
+  stopSpeaking();
+  resultsWrap.hidden = true;
+  setBusy(true);
   try {
-    const res = await fetch('/api/analogize', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ situation }),
-    });
-    const data = await res.json();
-
-    if (!res.ok) {
-      showError(data.error || 'Something went wrong. Please try again.');
-      return;
-    }
-
-    if (!data.analogies || !data.analogies.length) {
-      showError('No analogies could be generated. Try rephrasing your situation.');
-      return;
-    }
-
-    renderResults(data.analogies);
+    const data = await fetchAnalogies(situation, []);
+    state = { sets: [{ situation, topic: data.topic || '', analogies: data.analogies }], index: 0 };
+    saveState();
+    render();
   } catch (err) {
-    showError('Network error. Please check your connection and try again.');
+    showError(err.message === 'Failed to fetch'
+      ? 'Network error. Please check your connection and try again.'
+      : err.message);
   } finally {
-    submitBtn.disabled = false;
-    loadingEl.hidden = true;
+    setBusy(false);
   }
 });
+
+moreBtn.addEventListener('click', async () => {
+  clearError();
+  const current = state.sets[state.index];
+  if (!current) return;
+
+  // Avoid every analogy already shown for this same situation.
+  const avoid = state.sets
+    .filter(s => s.situation === current.situation)
+    .flatMap(s => s.analogies.map(a => a.title));
+
+  setBusy(true);
+  try {
+    const data = await fetchAnalogies(current.situation, avoid);
+    state.sets.push({
+      situation: current.situation,
+      topic: current.topic || data.topic || '',
+      analogies: data.analogies,
+    });
+    if (state.sets.length > MAX_SETS) state.sets.shift();
+    state.index = state.sets.length - 1;
+    saveState();
+    render();
+  } catch (err) {
+    showError(err.message === 'Failed to fetch'
+      ? 'Network error. Please check your connection and try again.'
+      : err.message);
+  } finally {
+    setBusy(false);
+  }
+});
+
+prevBtn.addEventListener('click', () => {
+  if (state.index > 0) {
+    state.index--;
+    saveState();
+    render();
+  }
+});
+
+nextBtn.addEventListener('click', () => {
+  if (state.index < state.sets.length - 1) {
+    state.index++;
+    saveState();
+    render();
+  }
+});
+
+// Opens the device's own mail app (Gmail, Outlook, Apple Mail, etc.).
+emailAllBtn.addEventListener('click', () => {
+  const set = state.sets[state.index];
+  if (!set) return;
+
+  const topic = set.topic || set.situation.split(/\s+/).slice(0, 5).join(' ');
+  const subject = `Analogize: ${topic}`;
+  const lines = [
+    'BUSINESS SITUATION',
+    set.situation,
+    '',
+    ...set.analogies.flatMap((a, i) => [`ANALOGY ${i + 1}: ${a.title}`, a.text, '']),
+    '— Made with Analogize',
+  ];
+  const body = lines.join('\n');
+  window.location.href =
+    `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+});
+
+loadState();
+if (state.sets.length) {
+  situationEl.value = state.sets[state.index].situation;
+  render();
+}
