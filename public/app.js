@@ -261,6 +261,34 @@ if (navigator.share) {
   });
 }
 
+// Share the app link itself (native share sheet, else copy to clipboard).
+const shareAppBtn = document.getElementById('shareAppBtn');
+const shareAppStatus = document.getElementById('shareAppStatus');
+const installTip = document.getElementById('installTip');
+
+// Already running as an installed app: no need for install instructions.
+if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) {
+  installTip.hidden = true;
+}
+
+shareAppBtn.addEventListener('click', async () => {
+  const url = location.origin + '/';
+  const text = 'Analogize turns complex work situations into everyday analogies anyone can understand.';
+  shareAppStatus.textContent = '';
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'Analogize', text, url });
+    } catch { /* user cancelled */ }
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(`${text} ${url}`);
+    shareAppStatus.textContent = 'Link copied. Paste it into a message or email.';
+  } catch {
+    shareAppStatus.textContent = url;
+  }
+});
+
 loadState();
 if (state.sets.length) {
   situationEl.value = state.sets[state.index].situation;

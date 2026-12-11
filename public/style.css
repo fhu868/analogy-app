@@ -188,6 +188,19 @@ a.secondaryBtn {
 .secondaryBtn:hover { background: #2c313f; }
 .secondaryBtn:disabled { opacity: 0.6; cursor: not-allowed; }
 
+.shareApp {
+  margin-top: 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.shareApp .secondaryBtn { flex: none; min-width: 220px; }
+.shareStatus { color: var(--muted); font-size: 0.85rem; min-height: 1em; }
+.installTip { color: var(--muted); font-size: 0.85rem; max-width: 480px; }
+.installTip summary { cursor: pointer; text-align: center; }
+.installTip p { margin: 8px 0; line-height: 1.4; }
+
 footer {
   margin-top: 48px;
   text-align: center;
