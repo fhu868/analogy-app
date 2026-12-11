@@ -11,6 +11,7 @@ const nextBtn = document.getElementById('nextBtn');
 const setLabel = document.getElementById('setLabel');
 const moreBtn = document.getElementById('moreBtn');
 const emailAllBtn = document.getElementById('emailAllBtn');
+const shareBtn = document.getElementById('shareBtn');
 
 const STORAGE_KEY = 'analogize_state_v1';
 const MAX_SETS = 15;
@@ -116,6 +117,7 @@ function render() {
   setLabel.textContent = `Set ${state.index + 1} of ${state.sets.length}`;
   prevBtn.disabled = state.index === 0;
   nextBtn.disabled = state.index === state.sets.length - 1;
+  updateEmailLink();
   resultsWrap.hidden = false;
 }
 
@@ -207,24 +209,44 @@ nextBtn.addEventListener('click', () => {
   }
 });
 
-// Opens the device's own mail app (Gmail, Outlook, Apple Mail, etc.).
-emailAllBtn.addEventListener('click', () => {
-  const set = state.sets[state.index];
-  if (!set) return;
-
+// Builds the email for the set currently shown.
+function buildEmail(set, maxSituation) {
   const topic = set.topic || set.situation.split(/\s+/).slice(0, 5).join(' ');
-  const subject = `Analogize: ${topic}`;
-  const lines = [
+  const situation = set.situation.length > maxSituation
+    ? set.situation.slice(0, maxSituation).trimEnd() + '…'
+    : set.situation;
+  const body = [
     'BUSINESS SITUATION',
-    set.situation,
+    situation,
     '',
     ...set.analogies.flatMap((a, i) => [`ANALOGY ${i + 1}: ${a.title}`, a.text, '']),
     '— Made with Analogize',
-  ];
-  const body = lines.join('\n');
-  window.location.href =
-    `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-});
+  ].join('\n');
+  return { subject: `Analogize: ${topic}`, body };
+}
+
+// A real mailto: link (kept up to date) opens the device's own mail app and
+// works inside an installed phone app, where script-driven navigation may not.
+// Very long situations are shortened to keep the link within mail-app limits.
+function updateEmailLink() {
+  const set = state.sets[state.index];
+  if (!set) return;
+  const { subject, body } = buildEmail(set, 600);
+  emailAllBtn.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+// Share sheet lets the user pick any app (Gmail, Outlook, Messages...), full text.
+if (navigator.share) {
+  shareBtn.hidden = false;
+  shareBtn.addEventListener('click', async () => {
+    const set = state.sets[state.index];
+    if (!set) return;
+    const { subject, body } = buildEmail(set, 4000);
+    try {
+      await navigator.share({ title: subject, text: `${subject}\n\n${body}` });
+    } catch { /* user cancelled */ }
+  });
+}
 
 loadState();
 if (state.sets.length) {

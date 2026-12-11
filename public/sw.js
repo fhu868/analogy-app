@@ -1,4 +1,4 @@
-const CACHE_NAME = 'analogize-v3';
+const CACHE_NAME = 'analogize-v4';
 const SHELL_ASSETS = [
   '/',
   '/style.css',
