@@ -12,6 +12,8 @@ const setLabel = document.getElementById('setLabel');
 const moreBtn = document.getElementById('moreBtn');
 const emailAllBtn = document.getElementById('emailAllBtn');
 const shareBtn = document.getElementById('shareBtn');
+const gmailBtn = document.getElementById('gmailBtn');
+const outlookBtn = document.getElementById('outlookBtn');
 
 const STORAGE_KEY = 'analogize_state_v1';
 const MAX_SETS = 15;
@@ -232,7 +234,18 @@ function updateEmailLink() {
   const set = state.sets[state.index];
   if (!set) return;
   const { subject, body } = buildEmail(set, 600);
-  emailAllBtn.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const s = encodeURIComponent(subject);
+  const b = encodeURIComponent(body);
+  emailAllBtn.href = `mailto:?subject=${s}&body=${b}`;
+  gmailBtn.href = `https://mail.google.com/mail/?view=cm&fs=1&su=${s}&body=${b}`;
+  outlookBtn.href = `https://outlook.live.com/mail/0/deeplink/compose?subject=${s}&body=${b}`;
+}
+
+// Desktops often have no default mail program, so offer web-mail links there.
+// Phones (touch, coarse pointer) use their own mail app via the button above.
+if (window.matchMedia('(pointer: fine)').matches) {
+  gmailBtn.hidden = false;
+  outlookBtn.hidden = false;
 }
 
 // Share sheet lets the user pick any app (Gmail, Outlook, Messages...), full text.
